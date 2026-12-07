@@ -9,6 +9,7 @@ const canvas = document.querySelector('#scene');
 const defaultCameraPos = new THREE.Vector3(0, 2.2, 5.5);
 const defaultTarget = new THREE.Vector3(0, 1.1, 0);
 const raycaster = new THREE.Raycaster();
+raycaster.params.Line.threshold = 0.25;
 const pointer = new THREE.Vector2();
 
 // ============================================================================
@@ -201,7 +202,7 @@ canvas.addEventListener('pointerup', (event) => {
 
     const rect = canvas.getBoundingClientRect();
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 - 1; //check this values can be (2 + 1)
+    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1; //check this values can be (2 + 1)
 
     raycaster.setFromCamera(pointer, camera);
     const hits = raycaster.intersectObjects(pickableObjects, true);
