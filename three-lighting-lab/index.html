@@ -1,66 +1,92 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Three.js Lighting Lab</title>
     <link rel="stylesheet" href="/src/style.css" />
-</head>
-<body>
+  </head>
+  <body>
     <canvas id="scene"></canvas>
 
-    <aside class="panel">
-        <h1>Lighting Lab</h1>
+    <aside class="panel" aria-label="Lighting and Object Controls">
+      <h1>Lighting Lab</h1>
 
-        <label>
-            <span>Ambient Light</span>
-            <input id="ambient-intensity" type="range" min="0" max="2" step="0.05" value="0.25" />
-        </label>
+      <!-- Lights -->
+      <label>
+        <span>Ambient Light</span>
+        <input id="ambient-intensity" type="range" min="0" max="2" step="0.05" value="0.25" />
+      </label>
 
-        <label>
-            <span>Directional Light</span>
-            <input id="dir-intensity" type="range" min="0" max="4" step="0.1" value="1.5" />
-        </label>
+      <label>
+        <span>Directional Light</span>
+        <input id="dir-intensity" type="range" min="0" max="4" step="0.05" value="1.8" />
+      </label>
 
-        <label>
-            <span>Point Light</span>
-            <input id="point-intensity" type="range" min="0" max="6" step="0.1" value="1.5" />
-        </label>
+      <label>
+        <span>Point Light</span>
+        <input id="point-intensity" type="range" min="0" max="6" step="0.1" value="1.5" />
+      </label>
 
-        <label>
-            <span>Roughness</span>
-            <input id="roughness" type="range" min="0.05" max="1" step="0.05" value="0.35" />
-        </label>
+      <label>
+        <span>Spot Light</span>
+        <input id="spot-intensity" type="range" min="0" max="12" step="0.2" value="4" />
+      </label>
 
-        <label>
-            <span>Metalness</span>
-            <input id="metalness" type="range" min="0" max="1" step="0.05" value="0.2" />
-        </label>
+      <label>
+        <span>Spot Angle (deg)</span>
+        <input id="spot-angle" type="range" min="10" max="65" step="1" value="32" />
+      </label>
 
-        <label class="toggle">
-            <input  id="shadows-enabled" type="checkbox" checked />
-            <span>Cast &amp; Receive Shadows</span>
-        </label>
+      <label>
+        <span>Spot Penumbra</span>
+        <input id="spot-penumbra" type="range" min="0" max="1" step="0.02" value="0.45" />
+      </label>
 
-        <hr class="divider" />
+      <hr class="divider" />
 
-        <div class="control-group">
-            <span class="group-label">Transform Gizmo (W / E / R / H)</span>
-            <div class="btn-row">
-                <button class="active" type="button" data-mode="translate">Move</button>
-                <button type="button" data-mode="rotate">Rotate</button>
-                <button type="button" data-mode="scale">Scale</button>
-                <button type="button" data-mode="off">Off</button>
-            </div>
-        </div>
+      <!-- Material & Shadows -->
+      <label>
+        <span>Roughness</span>
+        <input id="roughness" type="range" min="0.05" max="1" step="0.05" value="0.35" />
+      </label>
 
+      <label>
+        <span>Metalness</span>
+        <input id="metalness" type="range" min="0" max="1" step="0.05" value="0.2" />
+      </label>
+
+      <label class="toggle">
+        <input id="shadows-enabled" type="checkbox" checked />
+        <span>Cast &amp; Receive Shadows</span>
+      </label>
+
+      <label class="toggle">
+        <input type="checkbox" id="helpers-enabled" checked />
+        <span>Show Light Helpers</span>
+      </label>
+
+      <hr class="divider" />
+
+      <!-- Transform & Camera Controls -->
+      <div class="control-group">
+        <span class="group-label">Selected Target</span>
+        <span class="selected-target">Sphere</span>
+        <span class="group-label">Transform Gizmo (W / E / R / H)</span>
         <div class="btn-row">
+          <button type="button" data-mode="translate" class="active">Move</button>
+          <button type="button" data-mode="rotate">Rotate</button>
+          <button type="button" data-mode="scale">Scale</button>
+          <button type="button" data-mode="off">Off</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
         <button type="button" id="reset-camera">Reset Camera</button>
         <button type="button" id="reset-object">Reset Sphere</button>
       </div>
     </aside>
 
     <script type="module" src="/src/main.js"></script>
-    
-</body>
+  </body>
 </html>
