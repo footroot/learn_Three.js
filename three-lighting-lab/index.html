@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three.js Lighting Lab</title>
+    <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+    <canvas id="scene"></canvas>
+
+    <aside class="panel">
+        <h1>Lighting Lab</h1>
+
+        <label>
+            <span>Ambient Light</span>
+            <input id="ambient-intensity" type="range" min="0" max="2" step="0.05" value="0.25" />
+        </label>
+
+        <label>
+            <span>Directional Light</span>
+            <input id="dir-intensity" type="range" min="0" max="4" step="0.1" value="1.5" />
+        </label>
+
+        <label>
+            <span>Point Light</span>
+            <input id="point-intensity" type="range" min="0" max="6" step="0.1" value="1.5" />
+        </label>
+
+        <label>
+            <span>Roughness</span>
+            <input id="roughness" type="range" min="0.05" max="1" step="0.05" value="0.35" />
+        </label>
+
+        <label>
+            <span>Metalness</span>
+            <input id="metalness" type="range" min="0" max="1" step="0.05" value="0.2" />
+        </label>
+
+        <label class="toggle">
+            <input  id="shadows-enabled" type="checkbox" checked />
+            <span>Cast &amp; Receive Shadows</span>
+        </label>
+
+        <hr class="divider" />
+
+        <div class="control-group">
+            <span class="group-label">Transform Gizmo (W / E / R / H)</span>
+            <div class="btn-row">
+                <button class="active" type="button" data-mode="translate">Move</button>
+                <button type="button" data-mode="rotate">Rotate</button>
+                <button type="button" data-mode="scale">Scale</button>
+                <button type="button" data-mode="off">Off</button>
+            </div>
+        </div>
+
+        <div class="btn-row">
+        <button type="button" id="reset-camera">Reset Camera</button>
+        <button type="button" id="reset-object">Reset Sphere</button>
+      </div>
+    </aside>
+
+    <script type="module" src="/src/main.js"></script>
+    
+</body>
+</html>
