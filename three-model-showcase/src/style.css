@@ -75,3 +75,31 @@ body,
 .btn-row button:hover {
   border-color: #38bdf8;
 }
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.group-label {
+    font-size: 0.85rem;
+    color: #94a3b8;
+}
+
+.btn-row {
+    flex-wrap: wrap;
+}
+
+.btn-row button.active {
+    background: rgb(56, 189, 248, 0.22);
+    border-color: #38bdf8;
+    color: #7dd3fc;
+    font-weight: 600;
+}
+
+.btn-row button:disabled {
+    opacity: 0.30;
+    cursor: not-allowed;
+    pointer-events: none;
+}

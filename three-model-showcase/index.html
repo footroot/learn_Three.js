@@ -1,34 +1,80 @@
 <!doctype html>
 <html lang="en">
-  <head>
+
+<head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Three.js Model Showcase</title>
     <link rel="stylesheet" href="/src/style.css" />
-  </head>
-  <body>
+</head>
+
+<body>
     <canvas id="scene"></canvas>
 
     <aside class="panel" aria-label="Studio Controls">
-      <h1>Model Showcase</h1>
+        <h1>Model Showcase</h1>
 
-      <label>
-        <span>Exposure</span>
-        <input id="exposure" type="range" min="0.4" max="2.2" step="0.05" value="1.1" />
-      </label>
+        <label>
+            <span>Exposure</span>
+            <input id="exposure" type="range" min="0.4" max="2.2" step="0.05" value="1.1" />
+        </label>
 
-      <label>
-        <span>Key Light</span>
-        <input id="key-intensity" type="range" min="0" max="5" step="0.1" value="2.2" />
-      </label>
+        <label>
+            <span>Key Light</span>
+            <input id="key-intensity" type="range" min="0" max="5" step="0.1" value="2.2" />
+        </label>
 
-      <hr class="divider" />
+        <label>
+            <span>Env Reflections</span>
+            <input id="env-intensity" type="range" min="0" max="2.5" step="0.05" value="1.0" />
+        </label>
 
-      <div class="btn-row">
-        <button type="button" id="reset-camera">Reset Camera (C)</button>
+        <div class="control-group">
+            <span class="group-label">Material Finish</span>
+
+            <div class="btn-row">
+                <button data-finish="brushed" class="active">Brushed Metal</button>
+                <button data-finish="ceramic">Ceramic</button>
+                <button data-finish="carbon">Carbon</button>
+            </div>
+        </div>
+
+        <label>
+            <span>Roughness</span>
+            <input id="roughness" type="range" min="0.05" max="1" step="0.05" value="0.35" />
+        </label>
+
+        <label>
+            <span>Metalness</span>
+            <input id="metalness" type="range" min="0" max="1" step="0.05" value="0.85" />
+        </label>
+
+        <div class="control-group">
+        <span class="group-label">Model Source</span>
+        <div class="btn-row">
+          <button type="button" id="btn-model-knot" class="active">Torus Knot</button>
+          <button type="button" id="btn-model-glb">Studio .glb</button>
+          <button type="button" id="btn-model-upload">Upload .glb</button>
+        </div>
+        <input id="glb-file-input" type="file" accept=".glb,.gltf" hidden />
       </div>
+
+      <div class="control-group">
+        <span class="group-label">Surface Mode</span>
+        <div class="btn-row">
+          <button type="button" id="btn-mode-original" disabled>Original .glb</button>
+          <button type="button" id="btn-mode-studio" class="active">Studio Finish</button>
+        </div>
+      </div>
+      
+        <hr class="divider" />
+
+        <div class="btn-row">
+            <button type="button" id="reset-camera">Reset Camera (C)</button>
+        </div>
     </aside>
 
     <script type="module" src="/src/main.js"></script>
-  </body>
+</body>
+
 </html>

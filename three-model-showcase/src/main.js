@@ -1,12 +1,19 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // ============================================================================
 // 1. CONSTANTS & DEFAULTS
 // ============================================================================
 const canvas = document.querySelector('#scene');
+const MODEL_TARGET_SIZE = 1.8;
 const defaultCameraPos = new THREE.Vector3(0, 1.8, 4.5);
 const defaultTarget = new THREE.Vector3(0, 0.9, 0);
+
+let currentFinishKey = 'brushed';
+let currentSurfaceMode = 'studio'; // 'original' | 'studio'
+let activeModelType = 'knot';      // 'knot' | 'glb'
 
 // ============================================================================
 // 2. SCENE, CAMERA, RENDERER & ORBIT CONTROLS
@@ -25,17 +32,23 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environment = envTexture;
+scene.environmentIntensity = 1;
+pmremGenerator.dispose();
+
 const orbitControls = new OrbitControls(camera, renderer.domElement);
 orbitControls.target.copy(defaultTarget);
 orbitControls.enableDamping = true;
 orbitControls.dampingFactor = 0.06;
-orbitControls.minDistance = 1.5;
+orbitControls.minDistance = 1.2;
 orbitControls.maxDistance = 12;
 orbitControls.maxPolarAngle = Math.PI * 0.48;
 orbitControls.update();
 
 // ============================================================================
-// 3. STAGE & PLACEHOLDER MODEL
+// 3. STAGE, PBR TEXTURES & MODEL CONTAINER
 // ============================================================================
 const floor = new THREE.Mesh(
   new THREE.CylinderGeometry(3.2, 3.2, 0.12, 64),
@@ -45,17 +58,203 @@ floor.position.y = -0.06;
 floor.receiveShadow = true;
 scene.add(floor);
 
-// Placeholder hero object (we will add textures & .glb loading in upcoming steps)
+function createBrushedMetalTextures() {
+  const size = 256;
+
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const cCtx = colorCanvas.getContext('2d');
+  cCtx.fillStyle = '#cbd5e1';
+  cCtx.fillRect(0, 0, size, size);
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = size;
+  roughCanvas.height = size;
+  const rCtx = roughCanvas.getContext('2d');
+  rCtx.fillStyle = '#666666';
+  rCtx.fillRect(0, 0, size, size);
+
+  const normalCanvas = document.createElement('canvas');
+  normalCanvas.width = size;
+  normalCanvas.height = size;
+  const nCtx = normalCanvas.getContext('2d');
+  nCtx.fillStyle = 'rgb(128, 128, 255)';
+  nCtx.fillRect(0, 0, size, size);
+
+  for (let y = 0; y < size; y++) {
+    const streak = (Math.random() - 0.5) * 40;
+
+    const cVal = Math.max(150, Math.min(245, Math.round(210 + streak)));
+    cCtx.fillStyle = `rgb(${cVal}, ${cVal + 4}, ${cVal + 10})`;
+    cCtx.fillRect(0, y, size, 1);
+
+    const rVal = Math.max(40, Math.min(210, Math.round(105 - streak)));
+    rCtx.fillStyle = `rgb(${rVal}, ${rVal}, ${rVal})`;
+    rCtx.fillRect(0, y, size, 1);
+
+    const ny = Math.max(96, Math.min(160, Math.round(128 + streak * 0.7)));
+    nCtx.fillStyle = `rgb(128, ${ny}, 255)`;
+    nCtx.fillRect(0, y, size, 1);
+  }
+
+  const map = new THREE.CanvasTexture(colorCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  const normalMap = new THREE.CanvasTexture(normalCanvas);
+
+  [map, roughnessMap, normalMap].forEach((tex) => {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 2);
+  });
+
+  return { map, normalMap, roughnessMap };
+}
+
+const brushedMaps = createBrushedMetalTextures();
+
 const heroMaterial = new THREE.MeshStandardMaterial({
-  color: 0xe2e8f0,
-  roughness: 0.25,
+  color: 0xffffff,
+  map: brushedMaps.map,
+  normalMap: brushedMaps.normalMap,
+  normalScale: new THREE.Vector2(0.45, 0.45),
+  roughnessMap: brushedMaps.roughnessMap,
+  roughness: 0.35,
   metalness: 0.85
 });
-const heroMesh = new THREE.Mesh(new THREE.TorusKnotGeometry(0.65, 0.22, 160, 32), heroMaterial);
-heroMesh.position.copy(defaultTarget);
-heroMesh.castShadow = true;
-heroMesh.receiveShadow = true;
-scene.add(heroMesh);
+
+const modelContainer = new THREE.Group();
+scene.add(modelContainer);
+
+const gltfLoader = new GLTFLoader();
+
+function normalizeAndFrameModel(root) {
+  // 1. Measure world bounding box before scaling
+  root.updateMatrixWorld(true);
+  const initialBox = new THREE.Box3().setFromObject(root);
+  const initialSize = initialBox.getSize(new THREE.Vector3());
+
+  // 2. Scale uniformly so largest side matches MODEL_TARGET_SIZE
+  const maxDim = Math.max(initialSize.x, initialSize.y, initialSize.z);
+  if (maxDim > 0.0001) {
+    root.scale.setScalar(MODEL_TARGET_SIZE / maxDim);
+  }
+
+  // 3. Center horizontally and sit flush on top of the pedestal (y = 0)
+  root.updateMatrixWorld(true);
+  const scaledBox = new THREE.Box3().setFromObject(root);
+  const scaledCenter = scaledBox.getCenter(new THREE.Vector3());
+  const scaledSize = scaledBox.getSize(new THREE.Vector3());
+
+  root.position.x -= scaledCenter.x;
+  root.position.z -= scaledCenter.z;
+  root.position.y -= scaledBox.min.y;
+
+  // 4. Frame camera around the normalized model
+  const midHeight = scaledSize.y * 0.5;
+  defaultTarget.set(0, midHeight, 0);
+  orbitControls.target.copy(defaultTarget);
+
+  const fovRad = THREE.MathUtils.degToRad(camera.fov);
+  const distance = Math.max((scaledSize.y / (2 * Math.tan(fovRad / 2))) * 1.7, 2.6);
+  defaultCameraPos.set(0, midHeight + 0.6, distance);
+  camera.position.copy(defaultCameraPos);
+  orbitControls.update();
+}
+
+function prepareLoadedModel(root) {
+  root.traverse((child) => {
+    if (child.isMesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+      if (!child.userData.originalMaterial) {
+        child.userData.originalMaterial = child.material;
+      }
+      child.material = currentSurfaceMode === 'studio' ? heroMaterial : child.userData.originalMaterial;
+    }
+  });
+}
+
+function clearModelContainer() {
+  while (modelContainer.children.length > 0) {
+    const child = modelContainer.children[0];
+    modelContainer.remove(child);
+    child.traverse((node) => {
+      if (node.isMesh && node.geometry) node.geometry.dispose();
+    });
+  }
+}
+
+function loadDemoTorusKnot() {
+  clearModelContainer();
+  activeModelType = 'knot';
+  currentSurfaceMode = 'studio';
+
+  const mesh = new THREE.Mesh(new THREE.TorusKnotGeometry(0.65, 0.22, 160, 32), heroMaterial);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.userData.originalMaterial = heroMaterial;
+
+  const group = new THREE.Group();
+  group.add(mesh);
+  normalizeAndFrameModel(group);
+  modelContainer.add(group);
+  syncUIState();
+}
+
+function loadGLBFromUrl(url) {
+  gltfLoader.load(
+    url,
+    (gltf) => {
+      clearModelContainer();
+      activeModelType = 'glb';
+      const root = gltf.scene;
+      prepareLoadedModel(root);
+      normalizeAndFrameModel(root);
+      modelContainer.add(root);
+      syncUIState();
+    },
+    undefined,
+    (error) => {
+      console.warn(`Could not load ${url}:`, error);
+      loadDemoTorusKnot();
+    }
+  );
+}
+
+function loadGLBFromFile(file) {
+  const objectUrl = URL.createObjectURL(file);
+  gltfLoader.load(
+    objectUrl,
+    (gltf) => {
+      clearModelContainer();
+      activeModelType = 'glb';
+      const root = gltf.scene;
+      prepareLoadedModel(root);
+      normalizeAndFrameModel(root);
+      modelContainer.add(root);
+      URL.revokeObjectURL(objectUrl);
+      syncUIState();
+    },
+    undefined,
+    (error) => {
+      console.error('Error loading local .glb file:', error);
+      URL.revokeObjectURL(objectUrl);
+    }
+  );
+}
+
+function setSurfaceMode(mode) {
+  currentSurfaceMode = mode;
+  modelContainer.traverse((child) => {
+    if (child.isMesh && child.userData.originalMaterial) {
+      child.material = mode === 'studio' ? heroMaterial : child.userData.originalMaterial;
+      child.material.needsUpdate = true;
+    }
+  });
+  syncUIState();
+}
 
 // ============================================================================
 // 4. STUDIO LIGHTS
@@ -69,14 +268,39 @@ keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(1024, 1024);
 scene.add(keyLight);
 
+const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.9);
+rimLight.position.set(-3, 3.5, -3);
+scene.add(rimLight);
+
 // ============================================================================
 // 5. UI & KEYBOARD LISTENERS
 // ============================================================================
 const ui = {
   exposure: document.querySelector('#exposure'),
   keyIntensity: document.querySelector('#key-intensity'),
+  envIntensity: document.querySelector('#env-intensity'),
+  btnModelKnot: document.querySelector('#btn-model-knot'),
+  btnModelGlb: document.querySelector('#btn-model-glb'),
+  btnModelUpload: document.querySelector('#btn-model-upload'),
+  glbFileInput: document.querySelector('#glb-file-input'),
+  btnModeOriginal: document.querySelector('#btn-mode-original'),
+  btnModeStudio: document.querySelector('#btn-mode-studio'),
+  finishButtons: document.querySelectorAll('[data-finish]'),
+  roughness: document.querySelector('#roughness'),
+  metalness: document.querySelector('#metalness'),
   resetCamera: document.querySelector('#reset-camera')
 };
+
+function syncUIState() {
+  ui.btnModelKnot.classList.toggle('active', activeModelType === 'knot');
+  ui.btnModelGlb.classList.toggle('active', activeModelType === 'glb');
+  ui.btnModeOriginal.disabled = activeModelType === 'knot';
+  ui.btnModeOriginal.classList.toggle('active', currentSurfaceMode === 'original' && activeModelType === 'glb');
+  ui.btnModeStudio.classList.toggle('active', currentSurfaceMode === 'studio');
+  ui.finishButtons.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.finish === currentFinishKey);
+  });
+}
 
 ui.exposure.addEventListener('input', () => {
   renderer.toneMappingExposure = Number(ui.exposure.value);
@@ -84,6 +308,72 @@ ui.exposure.addEventListener('input', () => {
 
 ui.keyIntensity.addEventListener('input', () => {
   keyLight.intensity = Number(ui.keyIntensity.value);
+});
+
+ui.envIntensity.addEventListener('input', () => {
+  scene.environmentIntensity = Number(ui.envIntensity.value);
+});
+
+ui.btnModelKnot.addEventListener('click', loadDemoTorusKnot);
+ui.btnModelGlb.addEventListener('click', () => loadGLBFromUrl('/models/sample.glb'));
+ui.btnModelUpload.addEventListener('click', () => ui.glbFileInput.click());
+ui.glbFileInput.addEventListener('change', (event) => {
+  const file = event.target.files[0];
+  if (file) {
+    loadGLBFromFile(file);
+    ui.glbFileInput.value = '';
+  }
+});
+
+ui.btnModeOriginal.addEventListener('click', () => {
+  if (activeModelType === 'glb') setSurfaceMode('original');
+});
+ui.btnModeStudio.addEventListener('click', () => setSurfaceMode('studio'));
+
+const finishPresets = {
+  brushed: { color: 0xffffff, roughness: 0.35, metalness: 0.85, useMaps: true, normalScale: 0.45 },
+  ceramic: { color: 0x38bdf8, roughness: 0.12, metalness: 0.05, useMaps: false, normalScale: 0 },
+  carbon: { color: 0x334155, roughness: 0.65, metalness: 0.25, useMaps: true, normalScale: 0.25 }
+};
+
+function applyFinish(finishKey) {
+  const preset = finishPresets[finishKey];
+  if (!preset) return;
+  currentFinishKey = finishKey;
+
+  heroMaterial.color.setHex(preset.color);
+  heroMaterial.roughness = preset.roughness;
+  heroMaterial.metalness = preset.metalness;
+
+  if (preset.useMaps) {
+    heroMaterial.map = brushedMaps.map;
+    heroMaterial.normalMap = brushedMaps.normalMap;
+    heroMaterial.roughnessMap = brushedMaps.roughnessMap;
+    heroMaterial.normalScale.set(preset.normalScale, preset.normalScale);
+  } else {
+    heroMaterial.map = null;
+    heroMaterial.normalMap = null;
+    heroMaterial.roughnessMap = null;
+  }
+
+  heroMaterial.needsUpdate = true;
+  ui.roughness.value = String(preset.roughness);
+  ui.metalness.value = String(preset.metalness);
+
+  if (currentSurfaceMode !== 'studio') setSurfaceMode('studio');
+  else syncUIState();
+}
+
+ui.finishButtons.forEach((btn) => {
+  btn.addEventListener('click', () => applyFinish(btn.dataset.finish));
+});
+
+ui.roughness.addEventListener('input', () => {
+  heroMaterial.roughness = Number(ui.roughness.value);
+});
+
+ui.metalness.addEventListener('input', () => {
+  heroMaterial.metalness = Number(ui.metalness.value);
 });
 
 function resetCamera() {
@@ -97,6 +387,8 @@ ui.resetCamera.addEventListener('click', resetCamera);
 window.addEventListener('keydown', (event) => {
   if (event.key.toLowerCase() === 'c') resetCamera();
 });
+
+loadDemoTorusKnot();
 
 // ============================================================================
 // 6. ANIMATION LOOP
