@@ -26,6 +26,10 @@ function requestCameraTransition(nextPos, nextTarget) {
   isTransitioningCamera = true;
 }
 
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let hoveredHotspot = null;
+
 // ============================================================================
 // 2. SCENE, CAMERA, RENDERER & ORBIT CONTROLS
 // ============================================================================
@@ -138,6 +142,81 @@ const heroMaterial = new THREE.MeshStandardMaterial({
 const modelContainer = new THREE.Group();
 scene.add(modelContainer);
 
+const hotspotGroup = new THREE.Group();
+scene.add(hotspotGroup);
+
+const hotspotGeo = new THREE.SphereGeometry(0.065, 24, 24);
+
+function createHotspotPin(data, localPos) {
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.65,
+    roughness: 0.25,
+    metalness: 0.1
+  });
+
+  const pin = new THREE.Mesh(hotspotGeo, mat);
+  pin.position.copy(localPos);
+  pin.userData.hotspot = data;
+  pin.userData.baseScale = 1;
+  return pin;
+}
+
+function clearHotspots() {
+  while (hotspotGroup.children.length > 0) {
+    const pin = hotspotGroup.children[0];
+    hotspotGroup.remove(pin);
+    if (pin.material) pin.material.dispose();
+  }
+}
+
+function rebuildHotspotsForCurrentModel() {
+  clearHotspots();
+
+  const box = new THREE.Box3().setFromObject(modelContainer);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+
+  const yBase = Number.isFinite(box.min.y) ? box.min.y : 0;
+  const yMid = Number.isFinite(center.y) ? center.y : 0.9;
+  const yTop = Number.isFinite(box.max.y) ? box.max.y : 1.8;
+  const xSpan = Math.max(size.x * 0.5, 0.55);
+  const zSpan = Math.max(size.z * 0.5, 0.55);
+
+  const pins = [
+    {
+      pos: new THREE.Vector3(0, yTop + 0.12, 0),
+      title: 'Crown / Top Profile',
+      desc: 'Inspecting upper silhouette, lighting highlights, and top-down surface finish.',
+      camPos: new THREE.Vector3(0.4, yTop + 1.1, zSpan * 2.1 + 0.9),
+      target: new THREE.Vector3(0, yMid + 0.15, 0)
+    },
+    {
+      pos: new THREE.Vector3(xSpan + 0.1, yMid, zSpan * 0.4),
+      title: 'Side Contour & Reflections',
+      desc: 'Viewing side curvature, rim light separation, and PBR roughness response.',
+      camPos: new THREE.Vector3(xSpan * 2.3 + 1.1, yMid + 0.35, zSpan * 0.8),
+      target: new THREE.Vector3(0, yMid, 0)
+    },
+    {
+      pos: new THREE.Vector3(-xSpan * 0.6, Math.max(yBase + 0.15, yMid * 0.45), zSpan + 0.1),
+      title: 'Pedestal Contact & Base',
+      desc: 'Checking ground contact at y = 0, cast shadow alignment, and lower geometry.',
+      camPos: new THREE.Vector3(-0.9, Math.max(yBase + 0.55, 0.5), zSpan * 2.4 + 1.1),
+      target: new THREE.Vector3(0, Math.max(yBase + 0.25, yMid * 0.5), 0)
+    }
+  ];
+
+  pins.forEach((item) => {
+    const pin = createHotspotPin(
+      { title: item.title, desc: item.desc, camPos: item.camPos, target: item.target },
+      item.pos
+    );
+    hotspotGroup.add(pin);
+  });
+}
+
 const gltfLoader = new GLTFLoader();
 
 function normalizeAndFrameModel(root) {
@@ -171,6 +250,7 @@ function normalizeAndFrameModel(root) {
   defaultCameraPos.set(0, midHeight + 0.6, distance);
 
   requestCameraTransition(defaultCameraPos, defaultTarget);
+  rebuildHotspotsForCurrentModel();
 }
 
 function prepareLoadedModel(root) {
@@ -208,8 +288,8 @@ function loadDemoTorusKnot() {
 
   const group = new THREE.Group();
   group.add(mesh);
-  normalizeAndFrameModel(group);
   modelContainer.add(group);
+  normalizeAndFrameModel(group);
   syncUIState();
 }
 
@@ -221,8 +301,8 @@ function loadGLBFromUrl(url) {
       activeModelType = 'glb';
       const root = gltf.scene;
       prepareLoadedModel(root);
-      normalizeAndFrameModel(root);
       modelContainer.add(root);
+      normalizeAndFrameModel(root);
       syncUIState();
     },
     undefined,
@@ -242,8 +322,8 @@ function loadGLBFromFile(file) {
       activeModelType = 'glb';
       const root = gltf.scene;
       prepareLoadedModel(root);
-      normalizeAndFrameModel(root);
       modelContainer.add(root);
+      normalizeAndFrameModel(root);
       URL.revokeObjectURL(objectUrl);
       syncUIState();
     },
@@ -300,7 +380,11 @@ const ui = {
   metalness: document.querySelector('#metalness'),
   resetCamera: document.querySelector('#reset-camera'),
   camButtons: document.querySelectorAll('[data-cam]'),
-  toggleAutoRotate: document.querySelector('#toggle-autorotate')
+  toggleAutoRotate: document.querySelector('#toggle-autorotate'),
+  hotspotCard: document.querySelector('#hotspot-card'),
+  hotspotTitle: document.querySelector('#hotspot-title'),
+  hotspotDesc: document.querySelector('#hotspot-desc'),
+  hotspotClose: document.querySelector('#hotspot-close')
 };
 
 function syncUIState() {
@@ -446,9 +530,73 @@ ui.toggleAutoRotate.addEventListener('click', () => {
   ui.toggleAutoRotate.classList.toggle('active', orbitControls.autoRotate);
 });
 
-// Hand controls back to the user immediately if they drag or zoom mid-glide
 orbitControls.addEventListener('start', () => {
   isTransitioningCamera = false;
+});
+
+function updatePointerNDC(event) {
+  const rect = canvas.getBoundingClientRect();
+  pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+}
+
+function showHotspotCard(info) {
+  if (!ui.hotspotCard) return;
+  ui.hotspotTitle.textContent = info.title;
+  ui.hotspotDesc.textContent = info.desc;
+  ui.hotspotCard.classList.remove('hidden');
+}
+
+function hideHotspotCard() {
+  if (!ui.hotspotCard) return;
+  ui.hotspotCard.classList.add('hidden');
+}
+
+if (ui.hotspotClose) {
+  ui.hotspotClose.addEventListener('click', hideHotspotCard);
+}
+
+canvas.addEventListener('pointermove', (event) => {
+  updatePointerNDC(event);
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(hotspotGroup.children, false);
+  const nextHit = hits.length > 0 ? hits[0].object : null;
+
+  if (hoveredHotspot && hoveredHotspot !== nextHit) {
+    hoveredHotspot.scale.setScalar(1);
+    hoveredHotspot.material.emissiveIntensity = 0.65;
+  }
+
+  hoveredHotspot = nextHit;
+  if (hoveredHotspot) {
+    hoveredHotspot.scale.setScalar(1.35);
+    hoveredHotspot.material.emissiveIntensity = 1.25;
+    canvas.style.cursor = 'pointer';
+  } else {
+    canvas.style.cursor = 'grab';
+  }
+});
+
+let pointerDownPos = { x: 0, y: 0 };
+canvas.addEventListener('pointerdown', (event) => {
+  pointerDownPos = { x: event.clientX, y: event.clientY };
+});
+
+canvas.addEventListener('pointerup', (event) => {
+  const movedDist = Math.hypot(event.clientX - pointerDownPos.x, event.clientY - pointerDownPos.y);
+  if (movedDist > 5) return; // Ignore drags
+
+  updatePointerNDC(event);
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(hotspotGroup.children, false);
+
+  if (hits.length > 0) {
+    const info = hits[0].object.userData.hotspot;
+    if (info) {
+      showHotspotCard(info);
+      requestCameraTransition(info.camPos, info.target);
+    }
+  }
 });
 
 loadDemoTorusKnot();
@@ -470,6 +618,12 @@ function animate() {
       isTransitioningCamera = false;
     }
   }
+
+  const pulse = 1 + Math.sin(performance.now() * 0.004) * 0.1;
+  hotspotGroup.children.forEach((pin) => {
+    const hoverBoost = pin === hoveredHotspot ? 1.35 : 1;
+    pin.scale.setScalar(pulse * hoverBoost);
+  });
 
   orbitControls.update();
   renderer.render(scene, camera);

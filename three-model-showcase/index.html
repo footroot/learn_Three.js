@@ -10,6 +10,13 @@
 
 <body>
     <canvas id="scene"></canvas>
+            <div id="hotspot-card" class="hotspot-card hidden">
+            <div class="hotspot-card-header">
+                <strong id="hotspot-title">Hotspot Title</strong>
+                <button type="button" id="hotspot-close" aria-label="Close hotspot">x</button>
+            </div>
+            <p id="hotspot-desc">Details about this part of the model.</p>
+        </div>
 
     <aside class="panel" aria-label="Studio Controls">
         <h1>Model Showcase</h1>
@@ -77,7 +84,6 @@
         </div>
 
         <div class="btn-row">
-            <!-- <button type="button" id="reset-camera">Reset (C)</button> -->
             <button type="button" id="toggle-autorotate">Auto-Rotate: Off</button>
         </div>
 
