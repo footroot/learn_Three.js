@@ -15,6 +15,17 @@ let currentFinishKey = 'brushed';
 let currentSurfaceMode = 'studio'; // 'original' | 'studio'
 let activeModelType = 'knot';      // 'knot' | 'glb'
 
+const desiredCameraPos = defaultCameraPos.clone();
+const desiredTarget = defaultTarget.clone();
+let isTransitioningCamera = false;
+const CAM_LERP_SPEED = 0.08;
+
+function requestCameraTransition(nextPos, nextTarget) {
+  desiredCameraPos.copy(nextPos);
+  desiredTarget.copy(nextTarget);
+  isTransitioningCamera = true;
+}
+
 // ============================================================================
 // 2. SCENE, CAMERA, RENDERER & ORBIT CONTROLS
 // ============================================================================
@@ -151,16 +162,15 @@ function normalizeAndFrameModel(root) {
   root.position.z -= scaledCenter.z;
   root.position.y -= scaledBox.min.y;
 
-  // 4. Frame camera around the normalized model
+  // 4. Frame camera around the normalized model via smooth transition
   const midHeight = scaledSize.y * 0.5;
   defaultTarget.set(0, midHeight, 0);
-  orbitControls.target.copy(defaultTarget);
 
   const fovRad = THREE.MathUtils.degToRad(camera.fov);
   const distance = Math.max((scaledSize.y / (2 * Math.tan(fovRad / 2))) * 1.7, 2.6);
   defaultCameraPos.set(0, midHeight + 0.6, distance);
-  camera.position.copy(defaultCameraPos);
-  orbitControls.update();
+
+  requestCameraTransition(defaultCameraPos, defaultTarget);
 }
 
 function prepareLoadedModel(root) {
@@ -288,7 +298,9 @@ const ui = {
   finishButtons: document.querySelectorAll('[data-finish]'),
   roughness: document.querySelector('#roughness'),
   metalness: document.querySelector('#metalness'),
-  resetCamera: document.querySelector('#reset-camera')
+  resetCamera: document.querySelector('#reset-camera'),
+  camButtons: document.querySelectorAll('[data-cam]'),
+  toggleAutoRotate: document.querySelector('#toggle-autorotate')
 };
 
 function syncUIState() {
@@ -377,9 +389,8 @@ ui.metalness.addEventListener('input', () => {
 });
 
 function resetCamera() {
-  camera.position.copy(defaultCameraPos);
-  orbitControls.target.copy(defaultTarget);
-  orbitControls.update();
+  ui.camButtons.forEach((b) => b.classList.toggle('active', b.dataset.cam === 'hero'));
+  requestCameraTransition(defaultCameraPos, defaultTarget);
 }
 
 ui.resetCamera.addEventListener('click', resetCamera);
@@ -388,12 +399,78 @@ window.addEventListener('keydown', (event) => {
   if (event.key.toLowerCase() === 'c') resetCamera();
 });
 
+function getCameraPreset(presetName) {
+  const box = new THREE.Box3().setFromObject(modelContainer);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const yMid = Number.isFinite(center.y) ? center.y : defaultTarget.y;
+  const radius = Math.max(size.x, size.y, size.z, 1.2) * 1.45;
+
+  switch (presetName) {
+    case 'front':
+      return {
+        pos: new THREE.Vector3(0, yMid + 0.15, radius * 1.35),
+        target: new THREE.Vector3(0, yMid, 0)
+      };
+    case 'side':
+      return {
+        pos: new THREE.Vector3(radius * 1.35, yMid + 0.2, 0),
+        target: new THREE.Vector3(0, yMid, 0)
+      };
+    case 'top':
+      return {
+        pos: new THREE.Vector3(0.01, yMid + radius * 1.55, radius * 0.35),
+        target: new THREE.Vector3(0, yMid, 0)
+      };
+    case 'hero':
+    default:
+      return {
+        pos: defaultCameraPos.clone(),
+        target: defaultTarget.clone()
+      };
+  }
+}
+
+ui.camButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const preset = getCameraPreset(btn.dataset.cam);
+    ui.camButtons.forEach((b) => b.classList.toggle('active', b === btn));
+    requestCameraTransition(preset.pos, preset.target);
+  });
+});
+
+ui.toggleAutoRotate.addEventListener('click', () => {
+  orbitControls.autoRotate = !orbitControls.autoRotate;
+  orbitControls.autoRotateSpeed = 1.6;
+  ui.toggleAutoRotate.textContent = orbitControls.autoRotate ? 'Auto-Rotate: On' : 'Auto-Rotate: Off';
+  ui.toggleAutoRotate.classList.toggle('active', orbitControls.autoRotate);
+});
+
+// Hand controls back to the user immediately if they drag or zoom mid-glide
+orbitControls.addEventListener('start', () => {
+  isTransitioningCamera = false;
+});
+
 loadDemoTorusKnot();
 
 // ============================================================================
 // 6. ANIMATION LOOP
 // ============================================================================
 function animate() {
+  if (isTransitioningCamera) {
+    camera.position.lerp(desiredCameraPos, CAM_LERP_SPEED);
+    orbitControls.target.lerp(desiredTarget, CAM_LERP_SPEED);
+
+    if (
+      camera.position.distanceTo(desiredCameraPos) < 0.01 &&
+      orbitControls.target.distanceTo(desiredTarget) < 0.01
+    ) {
+      camera.position.copy(desiredCameraPos);
+      orbitControls.target.copy(desiredTarget);
+      isTransitioningCamera = false;
+    }
+  }
+
   orbitControls.update();
   renderer.render(scene, camera);
   requestAnimationFrame(animate);

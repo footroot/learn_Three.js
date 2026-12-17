@@ -50,23 +50,37 @@
         </label>
 
         <div class="control-group">
-        <span class="group-label">Model Source</span>
-        <div class="btn-row">
-          <button type="button" id="btn-model-knot" class="active">Torus Knot</button>
-          <button type="button" id="btn-model-glb">Studio .glb</button>
-          <button type="button" id="btn-model-upload">Upload .glb</button>
+            <span class="group-label">Model Source</span>
+            <div class="btn-row">
+                <button type="button" id="btn-model-knot" class="active">Torus Knot</button>
+                <button type="button" id="btn-model-glb">Studio .glb</button>
+                <button type="button" id="btn-model-upload">Upload .glb</button>
+            </div>
+            <input id="glb-file-input" type="file" accept=".glb,.gltf" hidden />
         </div>
-        <input id="glb-file-input" type="file" accept=".glb,.gltf" hidden />
-      </div>
 
-      <div class="control-group">
-        <span class="group-label">Surface Mode</span>
-        <div class="btn-row">
-          <button type="button" id="btn-mode-original" disabled>Original .glb</button>
-          <button type="button" id="btn-mode-studio" class="active">Studio Finish</button>
+        <div class="control-group">
+            <span class="group-label">Surface Mode</span>
+            <div class="btn-row">
+                <button type="button" id="btn-mode-original" disabled>Original .glb</button>
+                <button type="button" id="btn-mode-studio" class="active">Studio Finish</button>
+            </div>
         </div>
-      </div>
-      
+        <div class="control-group">
+            <span class="group-label">Camera Presets</span>
+            <div class="btn-row">
+                <button type="button" data-cam="hero" class="active">Hero</button>
+                <button type="button" data-cam="front">Front</button>
+                <button type="button" data-cam="side">Side</button>
+                <button type="button" data-cam="top">Top</button>
+            </div>
+        </div>
+
+        <div class="btn-row">
+            <!-- <button type="button" id="reset-camera">Reset (C)</button> -->
+            <button type="button" id="toggle-autorotate">Auto-Rotate: Off</button>
+        </div>
+
         <hr class="divider" />
 
         <div class="btn-row">
