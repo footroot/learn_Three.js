@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Portfolio of creative web projects and experiments."
+    />
+    <link rel="stylesheet" href="src/style.css" />
+    <title>Portfolio</title>
+  </head>
+
+  <body>
+    <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+    <div class="page-shell">
+      <header class="hero">
+        <div class="hero_content">
+          <div class="hero_copy">
+            <p class="eyebrow">Creative developer • designer</p>
+            <h1>Building digital experiences with curiosity and craft.</h1>
+            <p class="hero_summary">
+              I create front-end experiments, personal projects, and interactive
+              web experiences that blend design, code, and storytelling.
+            </p>
+
+            <div class="hero_actions">
+              <a class="btn btn_primary" href="#projects">View projects</a>
+              <a class="btn btn_secondary" href="#about">About me</a>
+            </div>
+          </div>
+
+          <div class="hero_visual">
+            <div class="hero_picture" aria-label="Profile image"></div>
+            <div class="stat_card">
+              <span>Selected work</span>
+              <strong>12+</strong>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <section class="about section" id="about">
+          <div class="section_heading">
+            <p class="section_tag">About</p>
+            <h2>Exploring design, web, and interaction.</h2>
+          </div>
+
+          <div class="about_grid">
+            <p>
+              I like building small yet meaningful digital experiences:
+              galleries, auth flows, playgrounds, and experimental interfaces.
+              My work mixes front-end craft, clean structure, and a little
+              experimentation.
+            </p>
+
+            <ul class="skills">
+              <li>HTML</li>
+              <li>CSS</li>
+              <li>JavaScript</li>
+              <li>PHP</li>
+              <li>UI design</li>
+              <li>Web experiments</li>
+              <li>three.js</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="projects_section section" id="projects">
+          <div class="section_heading">
+            <p class="section_tag">Projects</p>
+            <h2>Recent experiments and builds</h2>
+          </div>
+
+          <div class="container" aria-label="Project list">
+            <article class="projects reveal">
+              <span class="project_tag">Gallery</span>
+              <a href="portafolio/img/public/index.html">Photo Gallery</a>
+              <p>Image-focused layout and browsing experience.</p>
+            </article>
+
+            <article class="projects reveal">
+              <span class="project_tag">Auth</span>
+              <a href="portafolio/login/index.php" title="login">Login PHP</a>
+              <p>Simple authentication flow with PHP.</p>
+            </article>
+
+            <article class="projects reveal">
+              <span class="project_tag">Sandbox</span>
+              <a href="portafolio/sandbox/index.html" title="sandbox"
+                >Sandbox</a
+              >
+              <p>Playground for visual and interface testing.</p>
+            </article>
+
+            <article class="projects reveal">
+              <span class="project_tag">Tracker</span>
+              <a
+                href="portafolio/calorie_counter/index.html"
+                title="Calorie counter"
+                >Calorie Counter</a
+              >
+              <p>Practical interface for tracking nutrition.</p>
+            </article>
+
+            <article class="projects reveal">
+              <span class="project_tag">Event</span>
+              <a href="https://mytaller.info/lightbulb/index.html" title="gen Z"
+                >GEN Z Festival</a
+              >
+              <p>Event-style landing page and visual theme.</p>
+            </article>
+
+            <article class="projects reveal">
+              <span class="project_tag">Hospitality</span>
+              <a href="/west-cottage/index.html" title="Cosy Bedsite"
+                >West Cottage</a
+              >
+              <p>Warm, lifestyle-focused experience.</p>
+            </article>
+
+            <article class="projects reveal">
+              <span class="project_tag">Security</span>
+              <a href="portafolio/west_authorization/" title="Authorization"
+                >Web Authentication</a
+              >
+              <p>Authentication-focused prototype.</p>
+            </article>
+
+            <article class="projects reveal">
+              <span class="project_tag">Brand</span>
+              <a href="./megakine/index.html" title="Mega Kine">Mega Kine</a>
+              <p>Branding and campaign-style experience.</p>
+            </article>
+
+            <article class="projects reveal">
+              <span class="project_tag">Concept</span>
+              <a href="./A-GARBESTON2/index.html" title="A-GARBESTON2"
+                >A-GARBESTON2</a
+              >
+              <p>Experimental concept page and layout test.</p>
+            </article>
+
+            <article class="projects reveal">
+              <span class="project_tag">Creative</span>
+              <a href="./lightbulb/index.html" title="Lightbulb">lightbulb</a>
+              <p>Creative experimental landing page.</p>
+            </article>
+
+            <article class="projects reveal">
+              <span class="project_tag">Club</span>
+              <a href="./ttclub/index.html" title="TT Club">ttclub</a>
+              <p>Club and event concept with a strong visual identity.</p>
+            </article>
+
+            <article class="projects reveal">
+              <span class="project_tag">Health</span>
+              <a href="./blood_pressure_track/index.php"
+                >Blood Pressure Tracker</a
+              >
+              <p>Data-focused health tracker interface.</p>
+            </article>
+
+            <article class="projects reveal">
+              <span class="project_tag">Blog</span>
+              <a href="./expat_girl_friday/index.php">Expat Girl Friday</a>
+              <p>Storytelling and lifestyle project.</p>
+            </article>
+
+            <article class="projects reveal">
+              <span class="project_tag">Learning three.js</span>
+              <a href="#">Three.js with Gemini</a>
+              <p>Learning projects for 3D Web.</p>
+            </article>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <p>Selected works and experiments</p>
+      </footer>
+    </div>
+
+    <script type="module" src="src/main.js"></script>
+    <script type="module" src="src/scene3d.js"></script>
+  </body>
+</html>
