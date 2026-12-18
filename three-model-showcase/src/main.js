@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 // ============================================================================
 // 1. CONSTANTS & DEFAULTS
@@ -10,7 +13,9 @@ const canvas = document.querySelector('#scene');
 const MODEL_TARGET_SIZE = 1.8;
 const defaultCameraPos = new THREE.Vector3(0, 1.8, 4.5);
 const defaultTarget = new THREE.Vector3(0, 0.9, 0);
+const clock = new THREE.Clock();
 
+let animationMixer = null;
 let currentFinishKey = 'brushed';
 let currentSurfaceMode = 'studio'; // 'original' | 'studio'
 let activeModelType = 'knot';      // 'knot' | 'glb'
@@ -61,6 +66,22 @@ orbitControls.minDistance = 1.2;
 orbitControls.maxDistance = 12;
 orbitControls.maxPolarAngle = Math.PI * 0.48;
 orbitControls.update();
+
+// Post-processing pipeline (subtle studio bloom)
+const composer = new EffectComposer(renderer);
+composer.setSize(window.innerWidth, window.innerHeight);
+composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.2,  // strength: subtle glow for studio realism
+  0.35, // radius
+  0.85  // threshold: only bright highlights & emissive hotspots bloom
+);
+composer.addPass(bloomPass);
 
 // ============================================================================
 // 3. STAGE, PBR TEXTURES & MODEL CONTAINER
@@ -626,7 +647,7 @@ function animate() {
   });
 
   orbitControls.update();
-  renderer.render(scene, camera);
+  composer.render();
   requestAnimationFrame(animate);
 }
 animate();
@@ -639,4 +660,6 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  composer.setSize(window.innerWidth, window.innerHeight);
+  composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 });
