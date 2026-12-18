@@ -10,7 +10,21 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 // 1. CONSTANTS & DEFAULTS
 // ============================================================================
 const canvas = document.querySelector('#scene');
+// =============================
+//this is the size of the model
+// ===========================
 const MODEL_TARGET_SIZE = 1.8;
+
+// Degrees per second, converted to radians for Three.js rotations.
+// ========================
+// tis is the speed of rotation. if negative values rotates oposite direction
+// =========================
+const KNOT_HORIZONTAL_SPEED = THREE.MathUtils.degToRad(5);
+const KNOT_VERTICAL_SPEED = THREE.MathUtils.degToRad(10);
+
+// ================================
+// where is the model appear from
+// ===============================
 const defaultCameraPos = new THREE.Vector3(0, 1.8, 4.5);
 const defaultTarget = new THREE.Vector3(0, 0.9, 0);
 // Shared by the GLTF loaders (Zone 3) and frame loop (Zone 6).
@@ -20,6 +34,7 @@ let animationMixer = null;
 let currentFinishKey = 'brushed';
 let currentSurfaceMode = 'studio'; // 'original' | 'studio'
 let activeModelType = 'knot';      // 'knot' | 'glb'
+let isKnotSpinning = true; //why is in color grey and not white
 
 const desiredCameraPos = defaultCameraPos.clone();
 const desiredTarget = defaultTarget.clone();
@@ -161,11 +176,15 @@ const heroMaterial = new THREE.MeshStandardMaterial({
   metalness: 0.85
 });
 
+// Shared parent provides a rotation origin at the model center.
+const modelPivot = new THREE.Group();
+scene.add(modelPivot);
+
 const modelContainer = new THREE.Group();
-scene.add(modelContainer);
+modelPivot.add(modelContainer);
 
 const hotspotGroup = new THREE.Group();
-scene.add(hotspotGroup);
+modelPivot.add(hotspotGroup);
 
 const hotspotGeo = new THREE.SphereGeometry(0.065, 24, 24);
 
@@ -231,10 +250,14 @@ function rebuildHotspotsForCurrentModel() {
   ];
 
   pins.forEach((item) => {
-    const pin = createHotspotPin(
-      { title: item.title, desc: item.desc, camPos: item.camPos, target: item.target },
-      item.pos
-    );
+    // Store view points in pivot-local space so they follow the model's rotation.
+    const info = {
+      title: item.title,
+      desc: item.desc,
+      camPos: item.camPos.clone().sub(modelPivot.position),
+      target: item.target.clone().sub(modelPivot.position)
+    };
+    const pin = createHotspotPin(info, item.pos);
     hotspotGroup.add(pin);
   });
 }
@@ -275,8 +298,14 @@ function normalizeAndFrameModel(root) {
   root.position.z -= scaledCenter.z;
   root.position.y -= scaledBox.min.y;
 
+  const pivotHeight = scaledSize.y * 0.5;
+  // Offset the children so moving the pivot preserves the grounded model position.
+  modelPivot.position.set(0, pivotHeight, 0);
+  modelContainer.position.set(0, -pivotHeight, 0);
+  hotspotGroup.position.set(0, -pivotHeight, 0);
+
   // 4. Frame camera around the normalized model via smooth transition
-  const midHeight = scaledSize.y * 0.5;
+  const midHeight = pivotHeight;
   defaultTarget.set(0, midHeight, 0);
 
   const fovRad = THREE.MathUtils.degToRad(camera.fov);
@@ -306,6 +335,13 @@ function clearModelContainer() {
     animationMixer.stopAllAction();
     animationMixer = null;
   }
+
+  modelPivot.position.set(0, 0, 0);
+  modelPivot.rotation.set(0, 0, 0);
+  modelContainer.position.set(0, 0, 0);
+  modelContainer.rotation.set(0, 0, 0);
+  hotspotGroup.position.set(0, 0, 0);
+  hotspotGroup.rotation.set(0, 0, 0);
 
   while (modelContainer.children.length > 0) {
     const child = modelContainer.children[0];
@@ -423,6 +459,7 @@ const ui = {
   resetCamera: document.querySelector('#reset-camera'),
   camButtons: document.querySelectorAll('[data-cam]'),
   toggleAutoRotate: document.querySelector('#toggle-autorotate'),
+  toggleKnotSpin: document.querySelector('#toggle-knot-spin'),
   hotspotCard: document.querySelector('#hotspot-card'),
   hotspotTitle: document.querySelector('#hotspot-title'),
   hotspotDesc: document.querySelector('#hotspot-desc'),
@@ -572,6 +609,14 @@ ui.toggleAutoRotate.addEventListener('click', () => {
   ui.toggleAutoRotate.classList.toggle('active', orbitControls.autoRotate);
 });
 
+ui.toggleKnotSpin.addEventListener('click', () => {
+  isKnotSpinning = !isKnotSpinning;
+  ui.toggleKnotSpin.textContent = isKnotSpinning
+    ? 'Knot Spin: on'
+    : 'Knot Spin: off';
+  ui.toggleKnotSpin.classList.toggle('active', isKnotSpinning);
+});
+
 orbitControls.addEventListener('start', () => {
   isTransitioningCamera = false;
 });
@@ -636,7 +681,10 @@ canvas.addEventListener('pointerup', (event) => {
     const info = hits[0].object.userData.hotspot;
     if (info) {
       showHotspotCard(info);
-      requestCameraTransition(info.camPos, info.target);
+      // Convert the selected view back to world space using the current pivot.
+      const camPos = modelPivot.localToWorld(info.camPos.clone());
+      const target = modelPivot.localToWorld(info.target.clone());
+      requestCameraTransition(camPos, target);
     }
   }
 });
@@ -652,6 +700,15 @@ function animate() {
 
   if (animationMixer) {
     animationMixer.update(delta);
+  }
+
+  if (activeModelType === 'knot' && isKnotSpinning) {
+    const horizontalStep = KNOT_HORIZONTAL_SPEED * delta;
+    const verticalStep = KNOT_VERTICAL_SPEED * delta;
+
+    // The shared pivot keeps the model and hotspot pins aligned.
+    modelPivot.rotation.y += horizontalStep;
+    modelPivot.rotation.x += verticalStep;
   }
   
   if (isTransitioningCamera) {
