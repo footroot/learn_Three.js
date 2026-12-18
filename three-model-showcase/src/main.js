@@ -13,6 +13,7 @@ const canvas = document.querySelector('#scene');
 const MODEL_TARGET_SIZE = 1.8;
 const defaultCameraPos = new THREE.Vector3(0, 1.8, 4.5);
 const defaultTarget = new THREE.Vector3(0, 0.9, 0);
+// Shared by the GLTF loaders (Zone 3) and frame loop (Zone 6).
 const clock = new THREE.Clock();
 
 let animationMixer = null;
@@ -240,6 +241,18 @@ function rebuildHotspotsForCurrentModel() {
 
 const gltfLoader = new GLTFLoader();
 
+function playFirstGltfAnimation(root, clips) {
+  // Static GLBs have no clips, so leave them unchanged.
+  if (clips.length === 0) {
+    console.info('This GLB has no animation clips.');
+    return;
+  }
+
+  // Start one clip; other clips may be alternate actions for the same model.
+  animationMixer = new THREE.AnimationMixer(root);
+  animationMixer.clipAction(clips[0]).play();
+}
+
 function normalizeAndFrameModel(root) {
   // 1. Measure world bounding box before scaling
   root.updateMatrixWorld(true);
@@ -288,6 +301,12 @@ function prepareLoadedModel(root) {
 }
 
 function clearModelContainer() {
+  // Stop actions before removing the model objects they animate.
+  if (animationMixer) {
+    animationMixer.stopAllAction();
+    animationMixer = null;
+  }
+
   while (modelContainer.children.length > 0) {
     const child = modelContainer.children[0];
     modelContainer.remove(child);
@@ -323,6 +342,7 @@ function loadGLBFromUrl(url) {
       const root = gltf.scene;
       prepareLoadedModel(root);
       modelContainer.add(root);
+      playFirstGltfAnimation(root, gltf.animations);
       normalizeAndFrameModel(root);
       syncUIState();
     },
@@ -344,6 +364,7 @@ function loadGLBFromFile(file) {
       const root = gltf.scene;
       prepareLoadedModel(root);
       modelContainer.add(root);
+      playFirstGltfAnimation(root, gltf.animations);
       normalizeAndFrameModel(root);
       URL.revokeObjectURL(objectUrl);
       syncUIState();
@@ -626,6 +647,13 @@ loadDemoTorusKnot();
 // 6. ANIMATION LOOP
 // ============================================================================
 function animate() {
+  // Use elapsed seconds so animation speed does not depend on frame rate.
+  const delta = clock.getDelta();
+
+  if (animationMixer) {
+    animationMixer.update(delta);
+  }
+  
   if (isTransitioningCamera) {
     camera.position.lerp(desiredCameraPos, CAM_LERP_SPEED);
     orbitControls.target.lerp(desiredTarget, CAM_LERP_SPEED);
